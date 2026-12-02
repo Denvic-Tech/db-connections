@@ -120,6 +120,70 @@ def test_types_endpoint_returns_runtime_schemas(client) -> None:
     assert kafka["kind"] == "queue"
     assert "bootstrap_servers" in kafka["properties_schema"]["properties"]
 
+    iceberg = next(item for item in payload if item["name"] == "iceberg")
+    assert iceberg["kind"] == "lakehouse"
+    assert iceberg["drivers"] == []
+    iceberg_property_defs = iceberg["properties_schema"]["$defs"]
+    assert "uri" in iceberg_property_defs["IcebergRestCatalogProperties"]["properties"]
+    assert "drivername" in iceberg_property_defs["IcebergSqlCatalogProperties"]["properties"]
+    assert "credential" in iceberg["secrets_schema"]["properties"]
+
+
+def test_iceberg_crud_hides_secrets_and_checks_stored_sql_catalog(client, uow_factory, tmp_path) -> None:
+    create_response = client.post(
+        "/db-connections",
+        json={
+            "name": "Lakehouse",
+            "kind": "lakehouse",
+            "type": "iceberg",
+            "properties": {
+                "catalog_type": "sql",
+                "drivername": "sqlite",
+                "database": str(tmp_path / "catalog.db"),
+                "init_catalog_tables": True,
+            },
+            "secrets": {"s3_secret_access_key": "storage-secret"},
+        },
+    )
+    assert create_response.status_code == 200
+    created = create_response.json()
+    assert created["kind"] == "lakehouse"
+    assert created["properties"]["catalog_type"] == "sql"
+    assert "secrets" not in created
+    assert "storage-secret" not in create_response.text
+
+    connection_id = created["id"]
+
+    async def load_stored():
+        async with uow_factory() as uow:
+            return await uow.connections.get(connection_id)
+
+    stored = asyncio.run(load_stored())
+    assert stored is not None
+    assert stored.secrets["s3_secret_access_key"] == "storage-secret"
+
+    get_response = client.get(f"/db-connections/{connection_id}")
+    assert get_response.status_code == 200
+    assert "storage-secret" not in get_response.text
+
+    check_response = client.post(f"/db-connections/{connection_id}/check", json={})
+    assert check_response.status_code == 200
+    assert check_response.json()["connected"] is True
+
+
+def test_iceberg_create_rejects_unknown_catalog_type(client) -> None:
+    response = client.post(
+        "/db-connections",
+        json={
+            "name": "Lakehouse",
+            "kind": "lakehouse",
+            "type": "iceberg",
+            "properties": {"catalog_type": "glue", "uri": "https://glue.example.test"},
+        },
+    )
+
+    assert response.status_code == 422
+
 
 def test_openapi_contains_typed_and_default_create_models(client) -> None:
     response = client.get("/openapi.json")
@@ -159,10 +223,22 @@ def test_openapi_list_query_parameters_include_known_values_and_arbitrary_string
         parameter_name="type",
     )
 
-    assert {"enum": ["file", "queue", "sql"], "type": "string"} in kind_schema["anyOf"]
+    assert {"enum": ["file", "lakehouse", "queue", "sql"], "type": "string"} in kind_schema["anyOf"]
     assert {"type": "string"} in kind_schema["anyOf"]
     assert {
-        "enum": ["clickhouse", "ftp", "kafka", "mongodb", "mssql", "mysql", "oracle", "postgres", "s3", "sftp"],
+        "enum": [
+            "clickhouse",
+            "ftp",
+            "iceberg",
+            "kafka",
+            "mongodb",
+            "mssql",
+            "mysql",
+            "oracle",
+            "postgres",
+            "s3",
+            "sftp",
+        ],
         "type": "string",
     } in type_schema["anyOf"]
     assert {"type": "string"} in type_schema["anyOf"]

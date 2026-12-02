@@ -73,10 +73,13 @@ s3 = [
 s3_async = [
     "aioboto3>=13.1.1",
 ]
+iceberg = [
+    "pyiceberg>=0.12.0",
+]
 
 [dependency-groups]
 dev = [
-    "denvic-db-connection[dev,drivers,async,test,s3,s3_async]",
+    "denvic-db-connection[dev,drivers,async,test,s3,s3_async,iceberg]",
     "httpx>=0.28.1",
     "psycopg2>=2.9.10",
     "pytest-asyncio>=1.0.0",

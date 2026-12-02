@@ -12,7 +12,7 @@
 - доменные модели для черновиков подключений, сохраненных записей и результатов
   валидации;
 - registry `kind` и `type` спецификаций;
-- встроенные коннекторы для SQL, Kafka, S3, FTP и SFTP;
+- встроенные коннекторы для SQL, Kafka, S3, FTP, SFTP и каталогов Apache Iceberg;
 - FastAPI extension с CRUD, health-check и runtime schema endpoints;
 - extension points для custom repository/UoW, API-схем, access policy и
   error mapping.
@@ -142,6 +142,7 @@ driver-level schema для `driver_options`.
 - `sql`: `postgres`, `mysql`, `clickhouse`, `mssql`, `oracle`, `mongodb`
 - `queue`: `kafka`
 - `file`: `s3`, `ftp`, `sftp`
+- `lakehouse`: `iceberg`
 
 Для каждого встроенного типа уже определены:
 
@@ -153,6 +154,27 @@ driver-level schema для `driver_options`.
 
 Для части runtime-коннекторов consumer-приложению нужно отдельно установить
 соответствующий optional driver или SDK.
+
+### Iceberg
+
+Для типа `iceberg` нужен extra `iceberg`
+(`uv add "denvic-db-connection[iceberg] @ git+https://github.com/Denvic-Tech/db-connections.git"`).
+Каталог выбирается полем `properties.catalog_type`:
+
+- `rest`: `uri`, опционально `warehouse`, `oauth2_server_uri`, `scope`, `verify`;
+- `sql`: SQLAlchemy `drivername`, `host`, `port`, `username`, `database`,
+  опционально `warehouse`. `init_catalog_tables` по умолчанию `false`, поэтому
+  проверка подключения не создаёт таблицы pyiceberg в базе каталога.
+
+Оба каталога принимают `catalog_name` (по умолчанию `default`), `namespace`
+(если задан, проверка запрашивает список таблиц этого namespace вместо списка
+namespace) и `storage` (`endpoint_url`, `region_name`) для S3-совместимого
+хранилища таблиц. Секреты: `token`, `credential` (`client_id:client_secret`),
+`password`, `s3_access_key_id`, `s3_secret_access_key`, `s3_session_token`.
+
+`get_client()` возвращает pyiceberg `Catalog`. Коннектор создаёт класс каталога
+напрямую, поэтому `~/.pyiceberg.yaml` и переменные `PYICEBERG_*` не влияют на
+сохранённые подключения.
 
 ## Runtime settings
 

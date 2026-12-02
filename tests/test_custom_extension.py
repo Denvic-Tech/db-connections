@@ -378,7 +378,7 @@ def test_custom_repository_fields_are_exposed_in_api_and_openapi() -> None:
             method="get",
             parameter_name="type",
         )
-        assert {"enum": ["file", "queue", "sql"], "type": "string"} in kind_schema["anyOf"]
+        assert {"enum": ["file", "lakehouse", "queue", "sql"], "type": "string"} in kind_schema["anyOf"]
         assert {"type": "string"} in kind_schema["anyOf"]
         assert {"type": "string"} in type_schema["anyOf"]
         assert any("postgres" in entry["enum"] for entry in type_schema["anyOf"] if "enum" in entry)
