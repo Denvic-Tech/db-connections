@@ -3,11 +3,13 @@ from __future__ import annotations
 from ..connectors import (
     AsyncKafkaConnector,
     FTPConnector,
+    IcebergConnector,
     S3Connector,
     SFTPConnector,
     SQLConnector,
 )
 from ..connectors.ftp import FTPProperties, FTPSecrets, SFTPProperties, SFTPSecrets
+from ..connectors.iceberg import IcebergProperties, IcebergSecrets
 from ..connectors.kafka import KafkaProperties, KafkaSecrets
 from ..connectors.s3 import S3Properties, S3Secrets
 from ..connectors.sql import MSSQLProperties, SQLProperties, SQLSecrets
@@ -21,9 +23,11 @@ def build_default_registry() -> ConnectionRegistry:
     sql_capabilities = {"check", "client", "query"}
     queue_capabilities = {"check", "client", "publish"}
     file_capabilities = {"check", "client", "list_objects"}
+    lakehouse_capabilities = {"check", "client", "list_tables"}
     registry.register_kind(KindSpec(name="sql", capabilities=sql_capabilities))
     registry.register_kind(KindSpec(name="queue", capabilities=queue_capabilities))
     registry.register_kind(KindSpec(name="file", capabilities=file_capabilities))
+    registry.register_kind(KindSpec(name="lakehouse", capabilities=lakehouse_capabilities))
 
     sql_common = {
         "properties_model": SQLProperties,
@@ -54,6 +58,8 @@ def build_default_registry() -> ConnectionRegistry:
     s3_capabilities = {"check", "client"}
     s3_capabilities.add("list_objects")
     file_connector_capabilities = {"check", "client"}
+    iceberg_capabilities = {"check", "client"}
+    iceberg_capabilities.add("list_tables")
 
     registry.register_type(
         TypeSpec(
@@ -163,6 +169,18 @@ def build_default_registry() -> ConnectionRegistry:
             public_model=SFTPProperties,
             connector_factory=SFTPConnector,
             capabilities=file_connector_capabilities,
+        )
+    )
+    registry.register_type(
+        TypeSpec(
+            name="iceberg",
+            kind="lakehouse",
+            properties_model=IcebergProperties,
+            secrets_model=IcebergSecrets,
+            public_model=IcebergProperties,
+            connector_factory=IcebergConnector,
+            default_driver=None,
+            capabilities=iceberg_capabilities,
         )
     )
     return registry

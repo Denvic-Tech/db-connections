@@ -11,7 +11,7 @@ and checking service connection definitions in consumer applications. It provide
 
 - domain models for connection drafts, stored records, and validation results;
 - a runtime registry of `kind` and `type` specifications;
-- built-in connectors for SQL, Kafka, S3, FTP, and SFTP;
+- built-in connectors for SQL, Kafka, S3, FTP, SFTP, and Apache Iceberg catalogs;
 - a FastAPI extension with CRUD, health-check, and runtime schema endpoints;
 - extension points for custom repositories/UoW, API schemas, access policies, and
   error mapping.
@@ -142,6 +142,7 @@ The default registry includes:
 - `sql`: `postgres`, `mysql`, `clickhouse`, `mssql`, `oracle`, `mongodb`
 - `queue`: `kafka`
 - `file`: `s3`, `ftp`, `sftp`
+- `lakehouse`: `iceberg`
 
 Each built-in type defines:
 
@@ -153,6 +154,46 @@ Each built-in type defines:
 
 Some runtime connectors require their corresponding optional third-party driver
 or SDK to be installed by the consumer application.
+
+### Iceberg
+
+The `iceberg` type requires the `iceberg` extra
+(`uv add "denvic-db-connection[iceberg] @ git+https://github.com/Denvic-Tech/db-connections.git"`).
+`properties.catalog_type` selects the catalog:
+
+- `rest`: `uri`, optional `warehouse`, `oauth2_server_uri`, `scope`, `verify`;
+- `sql`: SQLAlchemy `drivername`, `host`, `port`, `username`, `database`,
+  optional `warehouse`. `init_catalog_tables` defaults to `false`, so a check
+  never creates pyiceberg tables in the catalog database.
+
+Both catalogs accept `catalog_name` (default `default`), `namespace` (when set,
+the check lists its tables instead of listing namespaces), and `storage`
+(`endpoint_url`, `region_name`) for S3-compatible table storage. Secrets are
+`token`, `credential` (`client_id:client_secret`), `password`,
+`s3_access_key_id`, `s3_secret_access_key`, and `s3_session_token`.
+
+```json
+{
+  "name": "Lakehouse",
+  "kind": "lakehouse",
+  "type": "iceberg",
+  "properties": {
+    "catalog_type": "rest",
+    "uri": "https://iceberg.example.com/catalog",
+    "warehouse": "analytics",
+    "storage": {"endpoint_url": "http://minio:9000", "region_name": "us-east-1"}
+  },
+  "secrets": {
+    "credential": "client-id:client-secret",
+    "s3_access_key_id": "access-key",
+    "s3_secret_access_key": "secret-key"
+  }
+}
+```
+
+`get_client()` returns a pyiceberg `Catalog`. The connector instantiates the
+catalog class directly, so `~/.pyiceberg.yaml` and `PYICEBERG_*` environment
+variables do not affect stored connections.
 
 ## Runtime Settings
 
